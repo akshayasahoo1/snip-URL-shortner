@@ -1,9 +1,14 @@
 import os, random, string, sqlite3
 from urllib.parse import urlparse
 from flask import Flask, request, jsonify, redirect, render_template, abort
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__)
-DB = os.getenv("DB_PATH", "/data/links.db")
+# Trust the proxy (Vercel / nginx) so request.host_url has the right scheme + host
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+
+# Vercel's filesystem is read-only except /tmp; Docker uses the /data volume
+DB = os.getenv("DB_PATH") or ("/tmp/links.db" if os.getenv("VERCEL") else "/data/links.db")
 ALPHABET = string.ascii_letters + string.digits
 
 
