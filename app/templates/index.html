@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snip - URL Shortener</title>
+<style>
+:root{--bg:#f5f6fb;--card:#fff;--text:#1d2130;--muted:#6b7280;--accent:#6366f1;--accent2:#8b5cf6;--border:#e5e7eb;--ok:#10b981;--err:#ef4444}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1221;--card:#181c30;--text:#eef0ff;--muted:#9aa0b8;--border:#2a3050}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
+.hero{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;padding:56px 20px 90px;text-align:center}
+.hero h1{margin:0;font-size:2.4rem}.hero p{opacity:.9;margin:8px 0 0}
+.wrap{max-width:820px;margin:-60px auto 40px;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.08);margin-bottom:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1;min-width:180px;padding:13px 14px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem}
+input:focus{outline:2px solid var(--accent)}
+button{padding:13px 20px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;font-size:1rem}
+button:hover{background:var(--accent2)}button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);padding:6px 12px;font-size:.85rem}
+#result{display:none;margin-top:16px;padding:14px;border-radius:10px;background:var(--bg);border:1px dashed var(--ok);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#result a{color:var(--ok);font-weight:700;word-break:break-all}
+#msg{color:var(--err);margin-top:10px;min-height:1em;font-size:.9rem}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.stat{text-align:center}.stat b{display:block;font-size:2rem;color:var(--accent)}.stat span{color:var(--muted);font-size:.85rem}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th{text-align:left;color:var(--muted);font-weight:600;padding:8px}
+td{padding:10px 8px;border-top:1px solid var(--border);word-break:break-all}td.o{max-width:240px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:20px}
+footer{text-align:center;color:var(--muted);font-size:.8rem;padding-bottom:30px}
+</style>
+</head>
+<body>
+<div class="hero"><h1>✂️ Snip</h1><p>Make long links short. Track every click.</p></div>
+<div class="wrap">
+  <div class="card">
+    <div class="row"><input id="url" placeholder="Paste a long URL (https://...)"><button onclick="shorten()">Shorten</button></div>
+    <div class="row" style="margin-top:10px"><input id="alias" placeholder="Custom alias (optional)" maxlength="20"></div>
+    <div id="msg"></div>
+    <div id="result"><a id="short" target="_blank"></a><button class="ghost" onclick="copy()">Copy</button></div>
+  </div>
+  <div class="card stats">
+    <div class="stat"><b id="tl">0</b><span>Links created</span></div>
+    <div class="stat"><b id="tc">0</b><span>Total clicks</span></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Recent links</h3>
+    <div id="table"></div>
+  </div>
+</div>
+<footer>Deployed with Docker · Terraform · Ansible · environment: {{ env }}</footer>
+<script>
+const $=id=>document.getElementById(id);
+async function shorten(){
+  $('msg').textContent='';$('result').style.display='none';
+  const r=await fetch('/api/shorten',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('url').value,alias:$('alias').value})});
+  const d=await r.json();
+  if(!r.ok){$('msg').textContent=d.error;return}
+  $('short').textContent=d.short;$('short').href=d.short;$('result').style.display='flex';
+  $('url').value='';$('alias').value='';load();
+}
+function copy(){navigator.clipboard.writeText($('short').textContent);}
+async function del(c){await fetch('/api/links/'+c,{method:'DELETE'});load();}
+async function load(){
+  const d=await (await fetch('/api/links')).json();
+  $('tl').textContent=d.total_links;$('tc').textContent=d.total_clicks;
+  if(!d.links.length){$('table').innerHTML='<div class="empty">No links yet. Create your first one above!</div>';return}
+  $('table').innerHTML='<table><tr><th>Short</th><th>Original</th><th>Clicks</th><th></th></tr>'+d.links.map(l=>
+   `<tr><td><a href="/${l.code}" target="_blank">/${l.code}</a></td><td class="o">${l.url.replace(/</g,'&lt;')}</td><td>${l.clicks}</td><td><button class="ghost" onclick="del('${l.code}')">Delete</button></td></tr>`).join('')+'</table>';
+}
+$('url').addEventListener('keydown',e=>e.key==='Enter'&&shorten());
+load();setInterval(load,5000);
+</script>
+</body>
+</html>

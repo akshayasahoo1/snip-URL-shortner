@@ -1,0 +1,24 @@
+---
+- name: Prepare server (install Docker and tools)
+  hosts: local
+  become: true
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Install Docker and tools
+      ansible.builtin.apt:
+        name: [docker.io, curl, git]
+        state: present
+    - name: Start Docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+      ignore_errors: true   # WSL without systemd: run "sudo service docker start"
+    - name: Add user to docker group
+      ansible.builtin.user:
+        name: "{{ lookup('env', 'SUDO_USER') | default(ansible_user_id, true) }}"
+        groups: docker
+        append: true

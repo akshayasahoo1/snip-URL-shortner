@@ -1,0 +1,34 @@
+---
+# Automated test: health -> create short link -> redirect works
+- name: Test the URL shortener
+  hosts: local
+  vars:
+    base: http://localhost:8080
+  tasks:
+    - name: Health check
+      ansible.builtin.uri:
+        url: "{{ base }}/health"
+      register: h
+      retries: 10
+      delay: 3
+      until: h.status == 200
+
+    - name: Create a short link
+      ansible.builtin.uri:
+        url: "{{ base }}/api/shorten"
+        method: POST
+        body_format: json
+        body: { url: "https://www.example.com/very/long/path" }
+        status_code: 201
+      register: s
+
+    - name: Check redirect works
+      ansible.builtin.uri:
+        url: "{{ base }}/{{ s.json.code }}"
+        follow_redirects: none
+        status_code: 302
+      register: r
+
+    - name: Result
+      ansible.builtin.debug:
+        msg: "PASS - {{ s.json.short }} redirects to {{ r.location }}"
